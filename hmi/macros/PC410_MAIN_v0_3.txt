@@ -1,0 +1,850 @@
+// =====================================================================
+// PC410_MAIN  v0.3  (2026-12-01)
+// EasyBuilder Pro (Weinview V6.10.02.421s), TK6071iP, COM1 RS-232
+// Replaces PC410_POLL (v0.2). Periodical execution, 3 x 100 ms.
+//
+// Device "PC410_FREE", Free Protocol, COM1 RS-232, 9600 7E1, PC410 addr 01.
+// Frames (hardware-verified 2026-12-01, tests A05, W1, W2, W3):
+//   read : 04 30 30 31 31 C1 C2 05            -> 02 C1 C2 d d d d d 03 BCC
+//   write: 04 30 30 31 31 02 C1 C2 data 03 BCC -> 06 (ACK) / 15 (NAK)
+//   BCC  = XOR of bytes C1 .. ETX
+//   Start = #3 "0001", Hold = #3 "0002", Stop = #3 "0000"
+//   program select = ch "n"; rate rN = 5 chars " 1.00"/"-0.01";
+//   target lN / time tN = digits only ("130", "45")
+// NEVER sent: A2 (bottom heater via alarm 2), Hb, any other write.
+// NEVER sent: unknown mnemonics (PC410 goes mute ~3-6 s after one).
+//
+// ---- Local HMI map ----
+// Telemetry
+//   LW0  PV x10        LW1 PV valid      LW2 PV status   LW3 rx bytes
+//   LW4  PV consecutive failures
+//   LW5  P2 x10        LW6 #3 state (0 stop, 1 run, 2 hold)   LW7 SW (hex)
+//   LW8  slow phase (internal)
+//   LW20 peak PV x10 (reset at Start and by LW12)
+//   LW21 SP x10 (current setpoint)      LW22 OP x10 (% top heater output)
+//   LW23 SE x100 (segment, raw)         LW24 ch (active program 0..9)
+//   LW25 display state: 0 STANDBY, 1 RUN, 2 HOLD, 3 NO LINK
+//   LW26 elapsed s since Start          LW27 planned total s
+//   LW28 critical stop (0 none, 1 confirmed, 2 not confirmed)
+//   LW12 reset request (counters + peak), macro clears
+//   LW500..503 counters OK / no-response / BCC / other (PV only)
+// Commands (HMI buttons write LW30; macro executes, clears LW30)
+//   LW30 cmd: 1 START  2 HOLD  3 STOP  4 UPLOAD editor -> program LW32
+//             5 READ program LW32 -> editor   6 LIB LW36 -> editor
+//             7 editor -> LIB LW36            8 READ program LW32 -> active
+//   LW31 result: 0 idle 1 busy 2 OK 3 refused 4 comm error 5 VERIFY FAIL
+//   LW32 program number 0..9 (target for start/read/upload)
+//   LW33 last command executed (copy of LW30)
+//   LW36 library slot 0..9
+// Buffers (per segment k = 1..8, 3 words: rate x100, target °C, time s)
+//   LW300..LW323  editor profile        LW324..LW331 verify bits per seg
+//   LW340..LW363  active profile (what the running program contains)
+//   RW0 + 24*slot library (10 slots, RW0..RW239), RW250 magic (init macro)
+//   RW260 crit temperature °C (Stop if PV >= it while running; 0 -> 250)
+// Graphs (XY Plot, pairs X = seconds, Y = °C)
+//   LW599 planned point count  LW600..LW633 planned (active profile)
+//   LW639 preview point count  LW640..LW673 preview (editor profile)
+//   LW698 actual point count   LW700..LW1299 actual PV (every 3 s, max 300)
+//   LW1300-1301 start time (32-bit int, s of day)   LW1302 last point s
+//
+// Changelog:
+//   v0.3 2026-12-01  commands (start/hold/stop, crit stop), program select,
+//                    profile read/upload with readback verify, library,
+//                    planned/actual XY curves, SP/OP/SE/ch polling.
+//                    PV path and counters unchanged from v0.2a.
+//   v0.3a 2026-12-01 syntax only (EBPro V6.10.02.421s, error C1 "syntax
+//                    error (in sub macro function : plan)": array parameters
+//                    are not accepted):
+//                    - plan(prof[], t0, out[]) -> plan(t0) using globals
+//                      gprof[24] (in) / gout[34] (out); readprof(prof[], vb[])
+//                      -> readprof() filling globals gprof[24] / gvb[8].
+//                      In main: act[] -> gprof[], vb[] -> gvb[], pts[] -> gout[];
+//                      the editor preview reads LW300 straight into gprof.
+//                    - 'break' in plan -> flag 'fin' (identical exit at END).
+//                    - '%' -> x - (x / 10) * 10 in fmt_digits / fmt_rate.
+//                    - error C61 "nested call to sub function is not allowed":
+//                      readprof, selprog, setstate (they call xact / wr) are
+//                      inlined in main. Commands now decide flags (select /
+//                      read / #3 code), then run select -> upload writes ->
+//                      read -> #3 in that fixed order, each while res == 1;
+//                      per command this is the same frame sequence and the
+//                      same result codes as v0.3. setstate's 'return 0' on
+//                      first confirmed try -> flag okst (no extra frames).
+//                      Crit-temperature stop keeps its own inline #3 = 0000.
+//                    Accepted as written: subs without return type, variable
+//                    LW address in SetData.
+//                    - clock: LW9010/9011/9012 are BCD in EBPro; replaced by the
+//                      decimal local second/minute/hour LW9017/9018/9019 (from
+//                      the EBPro system register list).
+//                    Compile: 0 error(s), 87 warning(s) (W2 only).
+//                    Frames, addresses, interlocks and algorithm unchanged.
+//   v0.3b 2026-12-01  START/HOLD sent once; readback tolerates transitions.
+//                    STOP may be repeated but needs IDLE readback.
+//                    Require fresh #3 and a complete active profile for START.
+// =====================================================================
+
+char tx[8]
+char rx[32]
+char wf[16]
+short rxlen
+int gval
+short wlen
+char wd[8]
+short gprof[24]                 // v0.3a: globals replace array parameters
+short gout[34]
+short gvb[8]
+
+// ---------- one read transaction; returns status, value in gval ----------
+sub short xact(short c1, short c2)
+    short i, etx, st, isecho, bcc, bccrx, ishex
+    int acc, dec, neg, seendot
+    short c
+
+    tx[0] = 0x04
+    tx[1] = 0x30
+    tx[2] = 0x30
+    tx[3] = 0x31
+    tx[4] = 0x31
+    tx[5] = c1
+    tx[6] = c2
+    tx[7] = 0x05
+
+    FILL(rx[0], 0, 32)
+    rxlen = 0
+    st = 4
+    etx = -1
+    gval = 0
+
+    PURGE(1)
+    OUTPORT(tx[0], "PC410_FREE", 8)
+    DELAY(120)
+    INPORT2(rx[0], "PC410_FREE", rxlen, 80)
+
+    if rxlen <= 0 then
+        st = 1
+    else
+        isecho = 0
+        if rxlen >= 8 then
+            isecho = 1
+            for i = 0 to 7
+                if rx[i] <> tx[i] then
+                    isecho = 0
+                end if
+            next i
+        end if
+        if isecho == 1 then
+            st = 7
+        else if rx[0] == 0x02 then
+            for i = 1 to rxlen - 1
+                if etx < 0 and rx[i] == 0x03 then
+                    etx = i
+                end if
+            next i
+            if etx < 0 or etx + 1 >= rxlen then
+                st = 2
+            else
+                XORSUM(rx[1], bcc, etx)
+                i = etx + 1
+                bccrx = rx[i]
+                if (bcc & 0x7F) <> (bccrx & 0x7F) then
+                    st = 3
+                else if rx[1] <> c1 or rx[2] <> c2 then
+                    st = 6
+                else
+                    acc = 0
+                    dec = 0
+                    neg = 0
+                    seendot = 0
+                    ishex = 0
+                    for i = 3 to etx - 1
+                        c = rx[i]
+                        if c == 0x3E then
+                            ishex = 1
+                        else if ishex == 1 then
+                            if c >= 0x30 and c <= 0x39 then
+                                acc = acc * 16 + (c - 0x30)
+                            else if c >= 0x41 and c <= 0x46 then
+                                acc = acc * 16 + (c - 0x37)
+                            end if
+                        else if c == 0x2D then
+                            neg = 1
+                        else if c == 0x2E then
+                            seendot = 1
+                        else if c >= 0x30 and c <= 0x39 then
+                            acc = acc * 10 + (c - 0x30)
+                            if seendot == 1 then
+                                dec = dec + 1
+                            end if
+                        end if
+                    next i
+                    if ishex == 1 then
+                        gval = acc
+                    else
+                        if dec == 0 then
+                            gval = acc * 100
+                        else if dec == 1 then
+                            gval = acc * 10
+                        else if dec == 2 then
+                            gval = acc
+                        else
+                            gval = acc / 10
+                        end if
+                        if neg == 1 then
+                            gval = 0 - gval
+                        end if
+                    end if
+                    st = 0
+                end if
+            end if
+        else if rx[0] == 0x04 or rx[0] == 0x15 then
+            st = 5
+        else
+            st = 4
+        end if
+    end if
+    return st
+end sub
+
+// ---------- one write transaction: C1 C2 + wd[0..wlen-1]; 0 = ACK ----------
+sub short wr(short c1, short c2)
+    short i, k, n, bcc
+    wf[0] = 0x04
+    wf[1] = 0x30
+    wf[2] = 0x30
+    wf[3] = 0x31
+    wf[4] = 0x31
+    wf[5] = 0x02
+    wf[6] = c1
+    wf[7] = c2
+    k = 8
+    for i = 0 to wlen - 1
+        wf[k] = wd[i]
+        k = k + 1
+    next i
+    wf[k] = 0x03
+    n = k - 5                      // bytes from C1 (index 6) to ETX
+    XORSUM(wf[6], bcc, n)
+    k = k + 1
+    wf[k] = bcc & 0x7F
+    n = k + 1
+
+    FILL(rx[0], 0, 32)
+    rxlen = 0
+    PURGE(1)
+    OUTPORT(wf[0], "PC410_FREE", n)
+    DELAY(120)
+    INPORT2(rx[0], "PC410_FREE", rxlen, 80)
+    if rxlen <= 0 then
+        return 1
+    else if rx[0] == 0x06 then
+        return 0
+    else if rx[0] == 0x15 then
+        return 5
+    end if
+    return 4
+end sub
+
+// ---------- data formatting into wd[] / wlen ----------
+sub fmt_digits(short v)              // 0..9999 -> "0".."9999"
+    short d1, d2, d3, d4
+    if v < 0 then
+        v = 0
+    end if
+    if v > 9999 then
+        v = 9999
+    end if
+    d1 = v / 1000
+    d2 = v / 100
+    d2 = d2 - (d2 / 10) * 10
+    d3 = v / 10
+    d3 = d3 - (d3 / 10) * 10
+    d4 = v - (v / 10) * 10
+    wlen = 0
+    if v >= 1000 then
+        wd[0] = 0x30 + d1
+        wd[1] = 0x30 + d2
+        wd[2] = 0x30 + d3
+        wd[3] = 0x30 + d4
+        wlen = 4
+    else if v >= 100 then
+        wd[0] = 0x30 + d2
+        wd[1] = 0x30 + d3
+        wd[2] = 0x30 + d4
+        wlen = 3
+    else if v >= 10 then
+        wd[0] = 0x30 + d3
+        wd[1] = 0x30 + d4
+        wlen = 2
+    else
+        wd[0] = 0x30 + d4
+        wlen = 1
+    end if
+end sub
+
+sub fmt_rate(short v)                // x100, -1 (END) .. 9999 -> 5 chars
+    short a, q
+    a = v
+    if a < 0 then
+        a = 0 - a
+    end if
+    if a > 999 and v < 0 then
+        a = 999
+    end if
+    if a > 9999 then
+        a = 9999
+    end if
+    q = a / 100
+    q = q - (q / 10) * 10
+    if a >= 1000 then
+        wd[0] = 0x30 + a / 1000
+        wd[1] = 0x30 + q
+    else
+        if v < 0 then
+            wd[0] = 0x2D
+        else
+            wd[0] = 0x20
+        end if
+        wd[1] = 0x30 + q
+    end if
+    wd[2] = 0x2E
+    q = a / 10
+    q = q - (q / 10) * 10
+    wd[3] = 0x30 + q
+    q = a - (a / 10) * 10
+    wd[4] = 0x30 + q
+    wlen = 5
+end sub
+
+// ---------- planned curve from 24 profile words into XY pairs ----------
+// v0.3a: input gprof[24], output gout[34] (globals); t0 start temp °C; returns points
+sub short plan(short t0)
+    short k, j, m, r, l, d, np, x, y, fin
+    int t, dur, diff
+    t = 0
+    y = t0
+    gout[0] = 0
+    gout[1] = t0
+    np = 1
+    fin = 0
+    for k = 0 to 7
+        if fin == 0 then
+            j = k * 3
+            r = gprof[j]
+            m = j + 1
+            l = gprof[m]
+            m = j + 2
+            d = gprof[m]
+            if r < 0 then
+                fin = 1
+            else
+                diff = l - y
+                if diff < 0 then
+                    diff = 0 - diff
+                end if
+                if r > 0 then
+                    dur = diff * 100 / r
+                else
+                    dur = 0
+                end if
+                t = t + dur
+                if t > 30000 then
+                    t = 30000
+                end if
+                m = np * 2
+                gout[m] = t
+                m = m + 1
+                gout[m] = l
+                np = np + 1
+                if d > 0 then
+                    t = t + d
+                    if t > 30000 then
+                        t = 30000
+                    end if
+                    m = np * 2
+                    gout[m] = t
+                    m = m + 1
+                    gout[m] = l
+                    np = np + 1
+                end if
+                y = l
+            end if
+        end if
+    next k
+    return np
+end sub
+
+// v0.3a: readprof / selprog / setstate are inlined in main (EBPro error C61:
+// nested call to sub function is not allowed).
+
+macro_command main()
+
+short st, v, valid, fails, pv, peak, phase, rst, state, stateValid, dstate
+short cmd, res, prg, slot, i, j, k, m, n, ok, crit, crstop
+short cnt[4]
+short ed[24]
+short lib[24]
+short hh, mi, ss, el, lastpt, npt, tot
+short dosel, dord, dost, okst, tries, upres, c, bits
+int nows, t0s
+
+GetData(cnt[0], "Local HMI", LW, 500, 4)
+GetData(fails, "Local HMI", LW, 4, 1)
+GetData(phase, "Local HMI", LW, 8, 1)
+GetData(rst, "Local HMI", LW, 12, 1)
+GetData(peak, "Local HMI", LW, 20, 1)
+GetData(state, "Local HMI", LW, 6, 1)
+GetData(cmd, "Local HMI", LW, 30, 1)
+GetData(prg, "Local HMI", LW, 32, 1)
+GetData(slot, "Local HMI", LW, 36, 1)
+GetData(crit, "Local HMI", RW, 260, 1)
+if crit <= 0 then
+    crit = 250
+end if
+if prg < 0 or prg > 9 then
+    prg = 0
+end if
+if slot < 0 or slot > 9 then
+    slot = 0
+end if
+
+// ---- clock (HMI local time registers; verify addresses in EBPro) ----
+GetData(ss, "Local HMI", LW, 9017, 1)
+GetData(mi, "Local HMI", LW, 9018, 1)
+GetData(hh, "Local HMI", LW, 9019, 1)
+nows = hh * 3600 + mi * 60 + ss
+
+if rst <> 0 then
+    cnt[0] = 0
+    cnt[1] = 0
+    cnt[2] = 0
+    cnt[3] = 0
+    fails = 0
+    peak = 0
+    rst = 0
+    SetData(rst, "Local HMI", LW, 12, 1)
+end if
+
+// ---- PV every run ----
+st = xact(0x50, 0x56)
+if st == 0 then
+    pv = gval / 10
+    SetData(pv, "Local HMI", LW, 0, 1)
+    valid = 1
+    fails = 0
+    cnt[0] = cnt[0] + 1
+    if pv > peak then
+        peak = pv
+    end if
+else
+    GetData(pv, "Local HMI", LW, 0, 1)
+    valid = 0
+    fails = fails + 1
+    if st == 1 then
+        cnt[1] = cnt[1] + 1
+    else if st == 3 then
+        cnt[2] = cnt[2] + 1
+    else
+        cnt[3] = cnt[3] + 1
+    end if
+end if
+SetData(valid, "Local HMI", LW, 1, 1)
+SetData(st, "Local HMI", LW, 2, 1)
+SetData(rxlen, "Local HMI", LW, 3, 1)
+SetData(fails, "Local HMI", LW, 4, 1)
+SetData(cnt[0], "Local HMI", LW, 500, 4)
+SetData(peak, "Local HMI", LW, 20, 1)
+
+// ---- #3 every run (only if link OK) ----
+stateValid = 0
+if valid == 1 then
+    st = xact(0x23, 0x33)
+    if st == 0 and (gval == 0 or gval == 100 or gval == 200) then
+        state = gval / 100
+        stateValid = 1
+        SetData(state, "Local HMI", LW, 6, 1)
+    end if
+end if
+
+// ---- slow channel: SP, OP, SE, P2, ch, SW ----
+if valid == 1 and cmd == 0 then
+    phase = phase + 1
+    if phase > 5 then
+        phase = 0
+    end if
+    SetData(phase, "Local HMI", LW, 8, 1)
+    if phase == 0 then
+        st = xact(0x53, 0x50)
+        if st == 0 then
+            v = gval / 10
+            SetData(v, "Local HMI", LW, 21, 1)
+        end if
+    else if phase == 1 then
+        st = xact(0x4F, 0x50)
+        if st == 0 then
+            v = gval / 10
+            SetData(v, "Local HMI", LW, 22, 1)
+        end if
+    else if phase == 2 then
+        st = xact(0x53, 0x45)
+        if st == 0 then
+            v = gval
+            SetData(v, "Local HMI", LW, 23, 1)
+        end if
+    else if phase == 3 then
+        st = xact(0x50, 0x32)
+        if st == 0 then
+            v = gval / 10
+            SetData(v, "Local HMI", LW, 5, 1)
+        end if
+    else if phase == 4 then
+        st = xact(0x63, 0x68)
+        if st == 0 then
+            v = gval / 100
+            SetData(v, "Local HMI", LW, 24, 1)
+        end if
+    else
+        st = xact(0x53, 0x57)
+        if st == 0 then
+            v = gval
+            SetData(v, "Local HMI", LW, 7, 1)
+        end if
+    end if
+end if
+
+// ---- display state ----
+if valid == 0 or stateValid == 0 then
+    dstate = 3
+else if state == 1 then
+    dstate = 1
+else if state == 2 then
+    dstate = 2
+else
+    dstate = 0
+end if
+SetData(dstate, "Local HMI", LW, 25, 1)
+
+// ---- critical temperature stop (only while running/hold) ----
+GetData(crstop, "Local HMI", LW, 28, 1)
+if valid == 1 and (state == 1 or state == 2) and pv >= crit * 10 then
+    // inline setstate(0) (v0.3a: subs may not call subs)
+    okst = 4
+    for tries = 1 to 3
+        if okst <> 0 then
+            wd[0] = 0x30
+            wd[1] = 0x30
+            wd[2] = 0x30
+            wd[3] = 0x30
+            wlen = 4
+            st = wr(0x23, 0x33)
+            st = xact(0x23, 0x33)
+            if st == 0 and gval == 0 then
+                okst = 0
+            end if
+        end if
+    next tries
+    if okst == 0 then
+        crstop = 1
+        state = 0
+        stateValid = 1
+        dstate = 0
+        SetData(state, "Local HMI", LW, 6, 1)
+    else
+        crstop = 2
+        stateValid = 0
+        dstate = 3
+    end if
+    SetData(dstate, "Local HMI", LW, 25, 1)
+    SetData(crstop, "Local HMI", LW, 28, 1)
+end if
+
+// ---- commands ----
+// v0.3a: the former subs selprog / readprof / setstate are inlined below,
+// executed in the fixed order  select -> (upload writes) -> read -> state,
+// each only while res == 1 (pending). Same frames, same order per command.
+if cmd <> 0 then
+    v = 0
+    SetData(v, "Local HMI", LW, 30, 1)
+    res = 1
+    SetData(res, "Local HMI", LW, 31, 1)
+    SetData(cmd, "Local HMI", LW, 33, 1)
+
+    dosel = 0
+    dord = 0
+    dost = -1
+
+    if cmd == 3 then
+        // STOP: always allowed
+        dost = 0
+
+    else if valid == 0 or stateValid == 0 then
+        res = 3
+
+    else if cmd == 1 then
+        // START (or resume from HOLD)
+        if pv >= crit * 10 then
+            res = 3
+        else if state == 2 then
+            dost = 1
+        else if state == 0 then
+            dosel = 1
+            dord = 1
+            dost = 1
+        else
+            res = 3
+        end if
+
+    else if cmd == 2 then
+        // HOLD only while running
+        if state == 1 then
+            dost = 2
+        else
+            res = 3
+        end if
+
+    else if cmd == 4 then
+        // UPLOAD editor -> program prg, only when stopped
+        if state <> 0 then
+            res = 3
+        else
+            GetData(ed[0], "Local HMI", LW, 300, 24)
+            dosel = 1
+            dord = 1
+        end if
+
+    else if cmd == 5 or cmd == 8 then
+        // READ program prg -> editor (5) or -> active (8), only when stopped
+        if state <> 0 then
+            res = 3
+        else
+            dosel = 1
+            dord = 1
+        end if
+
+    else if cmd == 6 then
+        // LIB slot -> editor (local only)
+        m = slot * 24
+        GetData(lib[0], "Local HMI", RW, m, 24)
+        SetData(lib[0], "Local HMI", LW, 300, 24)
+        res = 2
+
+    else if cmd == 7 then
+        // editor -> LIB slot (local only)
+        GetData(ed[0], "Local HMI", LW, 300, 24)
+        m = slot * 24
+        SetData(ed[0], "Local HMI", RW, m, 24)
+        res = 2
+    else
+        res = 3
+    end if
+
+    // -- inline selprog(prg): ch write + ch readback --
+    if res == 1 and dosel == 1 then
+        wd[0] = 0x30 + prg
+        wlen = 1
+        st = wr(0x63, 0x68)
+        if st <> 0 then
+            res = 4
+        else
+            st = xact(0x63, 0x68)
+            if st <> 0 then
+                res = 4
+            else if gval / 100 <> prg then
+                res = 5
+            end if
+        end if
+    end if
+
+    // -- upload writes (cmd 4) --
+    upres = 2
+    if res == 1 and cmd == 4 then
+        for k = 1 to 8
+            j = (k - 1) * 3
+            fmt_rate(ed[j])
+            st = wr(0x72, 0x30 + k)
+            if st <> 0 then
+                upres = 4
+            end if
+            m = j + 1
+            fmt_digits(ed[m])
+            st = wr(0x6C, 0x30 + k)
+            if st <> 0 then
+                upres = 4
+            end if
+            m = j + 2
+            fmt_digits(ed[m])
+            st = wr(0x74, 0x30 + k)
+            if st <> 0 then
+                upres = 4
+            end if
+        next k
+    end if
+
+    // -- inline readprof(): r/l/t 1..8 -> gprof[], bits -> gvb[], ok --
+    ok = 0
+    if res == 1 and dord == 1 then
+        for k = 1 to 8
+            j = (k - 1) * 3
+            c = 0x30 + k
+            bits = 0
+            st = xact(0x72, c)
+            if st == 0 then
+                gprof[j] = gval
+                bits = bits + 1
+            end if
+            st = xact(0x6C, c)
+            if st == 0 then
+                m = j + 1
+                gprof[m] = gval / 100
+                bits = bits + 2
+            end if
+            st = xact(0x74, c)
+            if st == 0 then
+                m = j + 2
+                gprof[m] = gval / 100
+                bits = bits + 4
+            end if
+            m = k - 1
+            gvb[m] = bits
+            if bits == 7 then
+                ok = ok + 1
+            end if
+        next k
+    end if
+
+    // START from STANDBY: active profile for the planned curve (before #3)
+    if res == 1 and cmd == 1 and dosel == 1 then
+        if ok == 8 then
+            SetData(gprof[0], "Local HMI", LW, 340, 24)
+        else
+            res = 4
+        end if
+    end if
+
+    // -- inline setstate(dost): write once for START/HOLD, then poll #3 --
+    if res == 1 and dost >= 0 then
+        okst = 4
+        wd[0] = 0x30
+        wd[1] = 0x30
+        wd[2] = 0x30
+        wd[3] = 0x30 + dost
+        wlen = 4
+        for tries = 1 to 10
+            if okst <> 0 then
+                if tries == 1 or (dost == 0 and (tries == 4 or tries == 7)) then
+                    st = wr(0x23, 0x33)
+                end if
+                DELAY(100)
+                st = xact(0x23, 0x33)
+                if st == 0 and gval == dost * 100 then
+                    okst = 0
+                end if
+            end if
+        next tries
+        if okst == 0 then
+            res = 2
+        else
+            res = 4
+        end if
+        // START from STANDBY succeeded: planned curve, clock, actual curve
+        if res == 2 and cmd == 1 and dosel == 1 then
+            n = plan(pv / 10)
+            SetData(n, "Local HMI", LW, 599, 1)
+            SetData(gout[0], "Local HMI", LW, 600, 34)
+            m = n * 2 - 2
+            tot = gout[m]
+            SetData(tot, "Local HMI", LW, 27, 1)
+            t0s = nows
+            SetData(t0s, "Local HMI", LW, 1300, 1)
+            npt = 1
+            gout[0] = 0
+            gout[1] = pv / 10
+            SetData(gout[0], "Local HMI", LW, 700, 2)
+            SetData(npt, "Local HMI", LW, 698, 1)
+            lastpt = 0
+            SetData(lastpt, "Local HMI", LW, 1302, 1)
+            peak = pv
+            SetData(peak, "Local HMI", LW, 20, 1)
+            crstop = 0
+            SetData(crstop, "Local HMI", LW, 28, 1)
+        end if
+    end if
+
+    // -- UPLOAD: readback compare --
+    if res == 1 and cmd == 4 then
+        res = upres
+        for k = 0 to 7
+            j = k * 3
+            m = 0
+            if gprof[j] == ed[j] then
+                m = m + 1
+            end if
+            i = j + 1
+            if gprof[i] == ed[i] then
+                m = m + 2
+            end if
+            i = j + 2
+            if gprof[i] == ed[i] then
+                m = m + 4
+            end if
+            gvb[k] = m
+            if m <> 7 and res == 2 then
+                res = 5
+            end if
+        next k
+        SetData(gvb[0], "Local HMI", LW, 324, 8)
+        SetData(gprof[0], "Local HMI", LW, 340, 24)
+    end if
+
+    // -- READ: results --
+    if res == 1 and (cmd == 5 or cmd == 8) then
+        SetData(gvb[0], "Local HMI", LW, 324, 8)
+        if ok == 8 then
+            res = 2
+        else
+            res = 4
+        end if
+        if cmd == 5 then
+            SetData(gprof[0], "Local HMI", LW, 300, 24)
+        else
+            SetData(gprof[0], "Local HMI", LW, 340, 24)
+            n = plan(pv / 10)
+            SetData(n, "Local HMI", LW, 599, 1)
+            SetData(gout[0], "Local HMI", LW, 600, 34)
+            m = n * 2 - 2
+            tot = gout[m]
+            SetData(tot, "Local HMI", LW, 27, 1)
+        end if
+    end if
+
+    SetData(res, "Local HMI", LW, 31, 1)
+end if
+
+// ---- preview curve of the editor (always, cheap, local) ----
+GetData(gprof[0], "Local HMI", LW, 300, 24)
+n = plan(25)
+SetData(n, "Local HMI", LW, 639, 1)
+SetData(gout[0], "Local HMI", LW, 640, 34)
+
+// ---- actual curve while running / hold ----
+if state == 1 or state == 2 then
+    GetData(t0s, "Local HMI", LW, 1300, 1)
+    GetData(lastpt, "Local HMI", LW, 1302, 1)
+    GetData(npt, "Local HMI", LW, 698, 1)
+    el = nows - t0s
+    if el < 0 then
+        el = el + 86400
+    end if
+    SetData(el, "Local HMI", LW, 26, 1)
+    if valid == 1 and el - lastpt >= 3 and npt < 300 then
+        gout[0] = el
+        gout[1] = pv / 10
+        m = 700 + npt * 2
+        SetData(gout[0], "Local HMI", LW, m, 2)
+        npt = npt + 1
+        SetData(npt, "Local HMI", LW, 698, 1)
+        lastpt = el
+        SetData(lastpt, "Local HMI", LW, 1302, 1)
+    end if
+end if
+
+end macro_command

@@ -1,0 +1,298 @@
+// =====================================================================
+// PC410_INIT  v0.3  (2026-12-01) — local memory only, NOTHING sent on COM1
+// Execution: "Execute one time when HMI starts" (NOT periodical).
+// If RW250 <> 12345: fills the profile library RW0..RW239 with the 10
+// profiles from PSoft Rework Profile.ini [0]..[9] (r x100, l °C, d s;
+// r = -1 means END), sets RW260 crit temperature = 250 °C, RW250 = 12345.
+// Afterwards the library is only changed by the user (cmd 7 in PC410_MAIN).
+// Values generated from C:\Program Files (x86)\PSoft Rework\Profile.ini.
+// Changelog:
+//   v0.3 2026-12-01  compiled as written in EBPro V6.10.02.421s:
+//                    0 error(s), 3 warning(s) (W2). No syntax changes.
+// =====================================================================
+
+macro_command main()
+
+short magic, crit
+short lib[24]
+
+GetData(magic, "Local HMI", RW, 250, 1)
+if magic <> 12345 then
+
+    // profile 0 (PSoft Profile.ini [0], CritTemp 225)
+    lib[0] = 46
+    lib[1] = 85
+    lib[2] = 85
+    lib[3] = 100
+    lib[4] = 140
+    lib[5] = 45
+    lib[6] = 100
+    lib[7] = 170
+    lib[8] = 40
+    lib[9] = 100
+    lib[10] = 190
+    lib[11] = 20
+    lib[12] = -1
+    lib[13] = 200
+    lib[14] = 50
+    lib[15] = -1
+    lib[16] = 0
+    lib[17] = 0
+    lib[18] = -1
+    lib[19] = 0
+    lib[20] = 0
+    lib[21] = -1
+    lib[22] = 0
+    lib[23] = 0
+    SetData(lib[0], "Local HMI", RW, 0, 24)
+
+    // profile 1 (PSoft Profile.ini [1], CritTemp 240)
+    lib[0] = 45
+    lib[1] = 85
+    lib[2] = 85
+    lib[3] = 100
+    lib[4] = 140
+    lib[5] = 45
+    lib[6] = 100
+    lib[7] = 170
+    lib[8] = 40
+    lib[9] = 100
+    lib[10] = 185
+    lib[11] = 20
+    lib[12] = 100
+    lib[13] = 222
+    lib[14] = 170
+    lib[15] = -1
+    lib[16] = 0
+    lib[17] = 0
+    lib[18] = -1
+    lib[19] = 0
+    lib[20] = 0
+    lib[21] = -1
+    lib[22] = 0
+    lib[23] = 0
+    SetData(lib[0], "Local HMI", RW, 24, 24)
+
+    // profile 2 (PSoft Profile.ini [2], CritTemp 235)
+    lib[0] = 100
+    lib[1] = 50
+    lib[2] = 60
+    lib[3] = 100
+    lib[4] = 120
+    lib[5] = 45
+    lib[6] = 100
+    lib[7] = 160
+    lib[8] = 55
+    lib[9] = 100
+    lib[10] = 185
+    lib[11] = 60
+    lib[12] = -1
+    lib[13] = 235
+    lib[14] = 40
+    lib[15] = 300
+    lib[16] = 245
+    lib[17] = 40
+    lib[18] = 300
+    lib[19] = 265
+    lib[20] = 40
+    lib[21] = 300
+    lib[22] = 275
+    lib[23] = 40
+    SetData(lib[0], "Local HMI", RW, 48, 24)
+
+    // profile 3 (PSoft Profile.ini [3], CritTemp 230)
+    lib[0] = 30
+    lib[1] = 40
+    lib[2] = 30
+    lib[3] = 50
+    lib[4] = 60
+    lib[5] = 30
+    lib[6] = 50
+    lib[7] = 80
+    lib[8] = 30
+    lib[9] = 75
+    lib[10] = 100
+    lib[11] = 30
+    lib[12] = 100
+    lib[13] = 120
+    lib[14] = 61
+    lib[15] = 100
+    lib[16] = 140
+    lib[17] = 40
+    lib[18] = 100
+    lib[19] = 160
+    lib[20] = 30
+    lib[21] = 100
+    lib[22] = 183
+    lib[23] = 150
+    SetData(lib[0], "Local HMI", RW, 72, 24)
+
+    // profile 4 (PSoft Profile.ini [4], CritTemp 195)
+    lib[0] = 300
+    lib[1] = 166
+    lib[2] = 79
+    lib[3] = 300
+    lib[4] = 196
+    lib[5] = 41
+    lib[6] = 300
+    lib[7] = 216
+    lib[8] = 41
+    lib[9] = 300
+    lib[10] = 226
+    lib[11] = 41
+    lib[12] = 300
+    lib[13] = 236
+    lib[14] = 41
+    lib[15] = 300
+    lib[16] = 246
+    lib[17] = 41
+    lib[18] = 300
+    lib[19] = 266
+    lib[20] = 41
+    lib[21] = 300
+    lib[22] = 276
+    lib[23] = 41
+    SetData(lib[0], "Local HMI", RW, 96, 24)
+
+    // profile 5 (PSoft Profile.ini [5], CritTemp 195)
+    lib[0] = 39
+    lib[1] = 85
+    lib[2] = 85
+    lib[3] = 100
+    lib[4] = 140
+    lib[5] = 45
+    lib[6] = 100
+    lib[7] = 170
+    lib[8] = 40
+    lib[9] = 100
+    lib[10] = 185
+    lib[11] = 20
+    lib[12] = 100
+    lib[13] = 222
+    lib[14] = 170
+    lib[15] = -1
+    lib[16] = 0
+    lib[17] = 0
+    lib[18] = -1
+    lib[19] = 0
+    lib[20] = 0
+    lib[21] = -1
+    lib[22] = 0
+    lib[23] = 0
+    SetData(lib[0], "Local HMI", RW, 120, 24)
+
+    // profile 6 (PSoft Profile.ini [6], CritTemp 195)
+    lib[0] = 300
+    lib[1] = 165
+    lib[2] = 40
+    lib[3] = 300
+    lib[4] = 195
+    lib[5] = 40
+    lib[6] = 300
+    lib[7] = 215
+    lib[8] = 40
+    lib[9] = 300
+    lib[10] = 225
+    lib[11] = 40
+    lib[12] = 300
+    lib[13] = 235
+    lib[14] = 40
+    lib[15] = 300
+    lib[16] = 245
+    lib[17] = 40
+    lib[18] = 300
+    lib[19] = 265
+    lib[20] = 40
+    lib[21] = 300
+    lib[22] = 275
+    lib[23] = 40
+    SetData(lib[0], "Local HMI", RW, 144, 24)
+
+    // profile 7 (PSoft Profile.ini [7], CritTemp 195)
+    lib[0] = 46
+    lib[1] = 85
+    lib[2] = 85
+    lib[3] = 100
+    lib[4] = 140
+    lib[5] = 45
+    lib[6] = 100
+    lib[7] = 170
+    lib[8] = 40
+    lib[9] = 100
+    lib[10] = 190
+    lib[11] = 20
+    lib[12] = 100
+    lib[13] = 200
+    lib[14] = 50
+    lib[15] = -1
+    lib[16] = 0
+    lib[17] = 0
+    lib[18] = -1
+    lib[19] = 0
+    lib[20] = 0
+    lib[21] = -1
+    lib[22] = 0
+    lib[23] = 0
+    SetData(lib[0], "Local HMI", RW, 168, 24)
+
+    // profile 8 (PSoft Profile.ini [8], CritTemp 195)
+    lib[0] = 50
+    lib[1] = 40
+    lib[2] = 34
+    lib[3] = 50
+    lib[4] = 60
+    lib[5] = 28
+    lib[6] = 50
+    lib[7] = 80
+    lib[8] = 32
+    lib[9] = 50
+    lib[10] = 100
+    lib[11] = 30
+    lib[12] = 50
+    lib[13] = 120
+    lib[14] = 32
+    lib[15] = 150
+    lib[16] = 140
+    lib[17] = 28
+    lib[18] = 150
+    lib[19] = 160
+    lib[20] = 32
+    lib[21] = 150
+    lib[22] = 183
+    lib[23] = 33
+    SetData(lib[0], "Local HMI", RW, 192, 24)
+
+    // profile 9 (PSoft Profile.ini [9], CritTemp 195)
+    lib[0] = 50
+    lib[1] = 40
+    lib[2] = 34
+    lib[3] = 50
+    lib[4] = 60
+    lib[5] = 28
+    lib[6] = 50
+    lib[7] = 80
+    lib[8] = 32
+    lib[9] = 50
+    lib[10] = 100
+    lib[11] = 30
+    lib[12] = 50
+    lib[13] = 120
+    lib[14] = 32
+    lib[15] = 150
+    lib[16] = 140
+    lib[17] = 28
+    lib[18] = 150
+    lib[19] = 160
+    lib[20] = 32
+    lib[21] = 150
+    lib[22] = 183
+    lib[23] = 33
+    SetData(lib[0], "Local HMI", RW, 216, 24)
+
+    crit = 250
+    SetData(crit, "Local HMI", RW, 260, 1)
+    magic = 12345
+    SetData(magic, "Local HMI", RW, 250, 1)
+end if
+
+end macro_command

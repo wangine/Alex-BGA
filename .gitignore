@@ -1,0 +1,8 @@
+*.emtp.bak*
+/protocol/local-captures/
+*.tmp
+*.log
+.env
+.env.*
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,33 @@
+{
+  "description": "Backup read-only al profilului activ din PC410, citit înainte de orice rulare PSoft. Valori brute exact cum au fost primite (DataText).",
+  "date": "2026-11-30",
+  "port": "COM2 (Moxa UPort 1110)",
+  "serial": "9600 7E1",
+  "address": 2,
+  "source_capture": "2026-11-30_readout_params.jsonl",
+  "units_status": "r/t unconfirmed (HANDOFF 3.5)",
+  "segments": [
+    { "n": 1, "r": " 1.00", "l": " 130.", "t": " 130." },
+    { "n": 2, "r": " 1.50", "l": " 176.", "t": "  40." },
+    { "n": 3, "r": " 1.00", "l": " 200.", "t": "  50." },
+    { "n": 4, "r": " 1.00", "l": " 241.", "t": "  45." },
+    { "n": 5, "r": "-0.01", "l": " 190.", "t": "  50." },
+    { "n": 6, "r": " 3.00", "l": " 205.", "t": "  40." },
+    { "n": 7, "r": "-0.01", "l": " 215.", "t": "  40." },
+    { "n": 8, "r": "-0.01", "l": " 220.", "t": "  75." }
+  ],
+  "address_note": "citit la adresa 02; aparatul a fost mutat ulterior pe adresa 01 (Addr 0.1)",
+  "parameters": [
+    { "mnemonic": "Hb", "value": "  25." },
+    { "mnemonic": "HB", "value": "   0." },
+    { "mnemonic": "SP", "value": "   0." },
+    { "mnemonic": "SL", "value": "   0." },
+    { "mnemonic": "OP", "value": "  0.0" },
+    { "mnemonic": "SW", "value": ">0020" },
+    { "mnemonic": "OS", "value": ">0000" },
+    { "mnemonic": "XS", "value": ">0000" },
+    { "mnemonic": "#3", "value": "   0." },
+    { "mnemonic": "PV", "value": "  19.", "volatile": true },
+    { "mnemonic": "P2", "value": "  18.", "volatile": true }
+  ]
+}
