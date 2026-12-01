@@ -11,3 +11,5 @@
 | [Manualul TouchBGA IR6000](https://touchbga.pl/files/IR6000_Manual_1250W.pdf) | Referință secundară pentru panoul și parametrii PC410. Stația testată este Scotle IR‑PRO‑SC. |
 
 Manualul Scotle IR‑PRO‑SC rev. 1.2 și aplicațiile vechi ACHI IR‑SOFT și PSoft Rework 2.3.1 au fost consultate în analiza inițială. Pentru refacerea proiectului sunt suficiente EasyBuilder Pro, sursele HMI și cadrele documentate aici. Notele de analiză rămân în [protocol_spec.md](protocol_spec.md) și [psoft_protocol.md](psoft_protocol.md).
+
+Valorile presetate pentru PROFILE v0.4 provin din manualul Scotle IR‑PRO‑SC rev. 1.2, paginile tipărite 15–17. Datele transcrise, unitățile și convenția pentru END sunt în [fișierul de preseturi](../hmi/macros/factory_presets.json).

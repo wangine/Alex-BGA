@@ -1,0 +1,378 @@
+{
+  "source": {
+    "file": "ir-pro-sc manual.pdf",
+    "manufacturer": "Scotle Technology Group Limited",
+    "revision": "1.2",
+    "printed_pages": [
+      15,
+      16,
+      17
+    ],
+    "note": "Two factory programs (PTN-1 and PTN-2); second set of manual examples differs in dwell times. Only first three entries are requested UI choices. Fourth is reference-only."
+  },
+  "encoding": {
+    "destination": "Local HMI LW300..LW323",
+    "triplet": [
+      "rate_x100_signed",
+      "target_c",
+      "hold_s"
+    ],
+    "end_rate_raw": -1,
+    "padding": [
+      -1,
+      0,
+      0
+    ],
+    "padding_note": "Chosen HMI padding; not specified in manual. First END terminates planned curve.",
+    "hb_reference_c": 230,
+    "write_hb": false,
+    "automatic_upload": false,
+    "automatic_start": false
+  },
+  "presets": [
+    {
+      "id": "factory_ptn1_lead",
+      "label": "FACTORY PTN-1 · LEAD",
+      "kind": "factory_example",
+      "printed_page": 16,
+      "alloy": "Sn63Pb37",
+      "manual_ptn": 1,
+      "ui_visible": true,
+      "end_segment": 4,
+      "segments": [
+        {
+          "segment": 1,
+          "rate_x100": 100,
+          "target_c": 85,
+          "hold_s": 80
+        },
+        {
+          "segment": 2,
+          "rate_x100": 100,
+          "target_c": 150,
+          "hold_s": 55
+        },
+        {
+          "segment": 3,
+          "rate_x100": 100,
+          "target_c": 185,
+          "hold_s": 45
+        },
+        {
+          "segment": 4,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 5,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 6,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 7,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 8,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        }
+      ],
+      "words": [
+        100,
+        85,
+        80,
+        100,
+        150,
+        55,
+        100,
+        185,
+        45,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "factory_ptn2_lead_free",
+      "label": "FACTORY PTN-2 · LEAD-FREE",
+      "kind": "factory_example",
+      "printed_page": 16,
+      "alloy": "Sn96.5Ag3Cu0.5",
+      "manual_ptn": 2,
+      "ui_visible": true,
+      "end_segment": 5,
+      "segments": [
+        {
+          "segment": 1,
+          "rate_x100": 100,
+          "target_c": 85,
+          "hold_s": 60
+        },
+        {
+          "segment": 2,
+          "rate_x100": 100,
+          "target_c": 140,
+          "hold_s": 45
+        },
+        {
+          "segment": 3,
+          "rate_x100": 100,
+          "target_c": 170,
+          "hold_s": 35
+        },
+        {
+          "segment": 4,
+          "rate_x100": 100,
+          "target_c": 220,
+          "hold_s": 40
+        },
+        {
+          "segment": 5,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 6,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 7,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 8,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        }
+      ],
+      "words": [
+        100,
+        85,
+        60,
+        100,
+        140,
+        45,
+        100,
+        170,
+        35,
+        100,
+        220,
+        40,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manual_alt_lead_free",
+      "label": "MANUAL ALT · LEAD-FREE",
+      "kind": "alternative_manual_example",
+      "printed_page": 17,
+      "alloy": "Sn96.5Ag3Cu0.5",
+      "manual_ptn": 2,
+      "ui_visible": true,
+      "end_segment": 5,
+      "segments": [
+        {
+          "segment": 1,
+          "rate_x100": 100,
+          "target_c": 85,
+          "hold_s": 60
+        },
+        {
+          "segment": 2,
+          "rate_x100": 100,
+          "target_c": 140,
+          "hold_s": 45
+        },
+        {
+          "segment": 3,
+          "rate_x100": 100,
+          "target_c": 170,
+          "hold_s": 25
+        },
+        {
+          "segment": 4,
+          "rate_x100": 100,
+          "target_c": 220,
+          "hold_s": 50
+        },
+        {
+          "segment": 5,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 6,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 7,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 8,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        }
+      ],
+      "words": [
+        100,
+        85,
+        60,
+        100,
+        140,
+        45,
+        100,
+        170,
+        25,
+        100,
+        220,
+        50,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manual_alt_lead",
+      "label": "MANUAL ALT · LEAD",
+      "kind": "alternative_manual_example",
+      "printed_page": 17,
+      "alloy": "Sn63Pb37",
+      "manual_ptn": 1,
+      "ui_visible": false,
+      "end_segment": 4,
+      "segments": [
+        {
+          "segment": 1,
+          "rate_x100": 100,
+          "target_c": 85,
+          "hold_s": 70
+        },
+        {
+          "segment": 2,
+          "rate_x100": 100,
+          "target_c": 150,
+          "hold_s": 35
+        },
+        {
+          "segment": 3,
+          "rate_x100": 100,
+          "target_c": 185,
+          "hold_s": 50
+        },
+        {
+          "segment": 4,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 5,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 6,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 7,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        },
+        {
+          "segment": 8,
+          "rate_x100": -1,
+          "target_c": 0,
+          "hold_s": 0
+        }
+      ],
+      "words": [
+        100,
+        85,
+        70,
+        100,
+        150,
+        35,
+        100,
+        185,
+        50,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0,
+        -1,
+        0,
+        0
+      ]
+    }
+  ]
+}

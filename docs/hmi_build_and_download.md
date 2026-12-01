@@ -22,3 +22,5 @@ Pentru refacerea ecranului de la zero, creează fereastra de start 10. Adaugă u
 
 - [v0.2](../hmi/project/PC410_HMI_v0_2.emtp) folosește [PC410_POLL](../hmi/macros/PC410_POLL_v0_2.txt) și adaugă monitorizare, trend, profil și diagnostic. [Specificația v0.2](hmi_v0_2_spec.md)
 - [v0.3b](../hmi/project/PC410_HMI_v0_3_continuare.emtp) folosește [PC410_MAIN](../hmi/macros/PC410_MAIN_v0_3.txt) periodic și [PC410_INIT](../hmi/macros/PC410_INIT_v0_3.txt) o singură dată la pornire. Build-ul intermediar conține comenzile START/HOLD/STOP. Acceptanța pe panou rămâne deschisă. [Specificația v0.3](hmi_v0_3_spec.md) · [Teste de laborator](hardware_tests.md)
+- [v0.3c](../hmi/project/PC410_HMI_v0_3c_live.emtp) și [v0.3d](../hmi/project/PC410_HMI_v0_3d_profile.emtp) adaugă și dezvoltă graficul de proces. Sursele macro corespunzătoare sunt [v0.3c](../hmi/macros/PC410_MAIN_v0_3c.txt) și [v0.3d](../hmi/macros/PC410_MAIN_v0_3d.txt).
+- [v0.4](../hmi/project/PC410_HMI_v0_4_profile.emtp) include editorul PROFILE, preseturi și salvare locală. Rămân de verificat afișarea dinamică și transferurile pe panou. [Utilizare, registre și teste](hmi_v0_4_profile.md)

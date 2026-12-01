@@ -2,6 +2,12 @@
 
 Format: data, versiune, echipament, precondiții, pași, rezultat, log, PASS/FAIL/BLOCKED. Testele hardware se marchează PASS doar cu dovadă pe echipament real.
 
+## PROFILE v0.4 · verificare offline
+
+Cele șase suite offline din [README](../README.md#teste-offline) au trecut: cadrele protocolului, decodarea în macro, START/STOP, graficul de proces v0.3c, presetul de probă v0.3d și editorul v0.4. [Compilarea EasyBuilder](../hmi/screens/PC410_HMI_v0_4_compile.jpg) raportează 0 erori și 0 avertismente. [Simulatorul](../hmi/screens/PC410_HMI_v0_4_offline_warning.jpg) a afișat pagina statică și un avertisment. Verificarea pe panou și pe controler rămâne deschisă. [Detalii v0.4](../docs/hmi_v0_4_profile.md)
+
+## Teste anterioare
+
 Raport cronologic. Repo-ul păstrează capturile seriale și imaginile esențiale. Alte capturi de ecran citate mai jos provin din arhiva de lucru. Procedurile din `pc_explorer/tests/hardware/` sunt variantele portabile, pregătite pentru reluarea testelor.
 
 | ID | Test | Stare | Data |

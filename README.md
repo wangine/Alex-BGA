@@ -9,6 +9,9 @@ Panou autonom Weinview TK6071iP pentru stația de rework Scotle IR‑PRO‑SC. P
 | v0.1c | [EMTP](hmi/project/PC410_PV_v0_1.emtp) | [EXOB](hmi/project/PC410_PV_v0_1.exob) | Citire PV verificată pe panoul fizic. Punctul de plecare pentru prima conectare. |
 | v0.2 | [EMTP](hmi/project/PC410_HMI_v0_2.emtp) | [EXOB](hmi/project/PC410_HMI_v0_2.exob) | Build de monitorizare cu pagini pentru grafic, profil și diagnostic. |
 | v0.3b | [EMTP](hmi/project/PC410_HMI_v0_3_continuare.emtp) | [EXOB](hmi/project/PC410_HMI_v0_3_continuare.exob) | Build intermediar compilat. Are PV, selector și START/HOLD/STOP. Validarea pe panou și completarea interfeței sunt în curs. |
+| v0.3c | [EMTP](hmi/project/PC410_HMI_v0_3c_live.emtp) | [EXOB](hmi/project/PC410_HMI_v0_3c_live.exob) | Grafic de proces cu profilul estimat și temperatura măsurată. |
+| v0.3d | [EMTP](hmi/project/PC410_HMI_v0_3d_profile.emtp) | [EXOB](hmi/project/PC410_HMI_v0_3d_profile.exob) | Grafic PRINCIPAL lărgit și selector mutat sub STOP. Baza proiectului v0.4. |
+| v0.4 | [EMTP](hmi/project/PC410_HMI_v0_4_profile.emtp) | [EXOB](hmi/project/PC410_HMI_v0_4_profile.exob) | Editor PROFILE cu opt segmente, trei preseturi și zece sloturi locale. Compilat și verificat la nivel de macro. [Note și limitări](docs/hmi_v0_4_profile.md) |
 
 ## Reproducere
 
@@ -22,6 +25,8 @@ Panou autonom Weinview TK6071iP pentru stația de rework Scotle IR‑PRO‑SC. P
 2. Deschide proiectul v0.1c în **EasyBuilder Pro Weinview 6.10.02.421s**. Modelul apare în IDE ca **TK6071iP / TK6072iP**, 800 × 480. Verifică dispozitivul `PC410_FREE` pe **COM1, RS‑232, 9600 / 7E1** și controlerul la `Addr 0.1`. [Proiect și compilare](docs/hmi_build_and_download.md) · [Descărcări Weinview](https://www.weinview.cn/list_72)
 3. Verifică întâi citirea PV de pe PC prin MOXA, apoi treci la HMI. Folosește un singur master RS‑232 la un moment dat. [Schema cablului](docs/wiring.md)
 4. Compilează cu **Project → Compile**. Pentru proba pe panou, salvează proiectul existent și folosește build-ul v0.1c prin USB. [Pașii de transfer și verificare](docs/hmi_build_and_download.md)
+
+Pentru lucrul la pagina PROFILE, deschide direct sursa v0.4 în aceeași ediție EasyBuilder Pro. Macrocomenzile sunt incluse în proiect. Pentru revizuire, deschide sursa [PC410_MAIN v0.4](hmi/macros/PC410_MAIN_v0_4.txt), [PC410_INIT](hmi/macros/PC410_INIT_v0_3.txt) și [valorile presetate](hmi/macros/factory_presets.json).
 
 ### Citire de probă din PowerShell
 
@@ -48,6 +53,9 @@ Necesită Windows PowerShell 5.1 și Node.js. Aceste comenzi folosesc cadrele in
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\pc_explorer\tests\Test-PC410Protocol.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\pc_explorer\tests\Test-MacroLogic.ps1
 node .\pc_explorer\tests\Test-MacroStartStop.cjs
+node .\pc_explorer\tests\Test-MacroLivePlot.cjs
+node .\pc_explorer\tests\Test-MacroManualProfile.cjs
+node .\pc_explorer\tests\Test-MacroProfileEditor.cjs
 ```
 
 ## Surse și evidență

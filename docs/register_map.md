@@ -2,6 +2,8 @@
 
 Harta de mai jos descrie v0.1. Pentru adresele noi sau schimbate în v0.3, vezi [specificația v0.3](hmi_v0_3_spec.md#hartă-adrese-suplimentare-vezi-antetul-pc410_main_v0_3txt) și antetul [macro-ului actual](../hmi/macros/PC410_MAIN_v0_3.txt).
 
+Pentru editor, preseturi și transferurile din fereastra 11, vezi [registrele PROFILE v0.4](hmi_v0_4_profile.md#registre-și-modificări).
+
 Convenție inițială (HANDOFF §4.3). Registrele sunt ale HMI-ului, **nu** ale PC410. Valorile întregi sunt `signed short` (1 word) dacă nu se precizează altfel.
 
 ## Implementat în `hmi/macros/PC410_PV_POLL.txt` v0.1
