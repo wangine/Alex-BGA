@@ -4,6 +4,8 @@ Harta de mai jos descrie v0.1. Pentru adresele noi sau schimbate în v0.3, vezi 
 
 Pentru editor, preseturi și transferurile din fereastra 11, vezi [registrele PROFILE v0.4](hmi_v0_4_profile.md#registre-și-modificări).
 
+Pentru lista cu nume și graficul HOME, vezi [registrele adăugate în v0.5–v0.6](hmi_v0_5_v0_6.md#registre).
+
 Convenție inițială (HANDOFF §4.3). Registrele sunt ale HMI-ului, **nu** ale PC410. Valorile întregi sunt `signed short` (1 word) dacă nu se precizează altfel.
 
 ## Implementat în `hmi/macros/PC410_PV_POLL.txt` v0.1

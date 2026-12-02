@@ -4,7 +4,7 @@ const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 
 const macroFolder = join(__dirname, '../../hmi/macros');
-const source = readFileSync(join(macroFolder, 'PC410_MAIN_v0_4.txt'), 'utf8');
+const source = readFileSync(join(macroFolder, 'PC410_MAIN_v0_6.txt'), 'utf8');
 const presets = JSON.parse(readFileSync(join(macroFolder, 'factory_presets.json'), 'utf8')).presets.filter((p) => p.ui_visible);
 const prior = [100, 92, 81, 80, 140, 48, 100, 175, 30, -1, 200, 20, -1, 12, 12, -1, 0, 0, -1, 0, 0, -1, 0, 0];
 
@@ -38,7 +38,7 @@ function compile(block) {
   }).join('\n');
 }
 
-const dispatch = compile(source.split('// ---- commands ----')[1].split('// ---- preview curve of the editor')[0]);
+const dispatch = compile(source.split('// ---- commands ----')[1].split('// ---- publishing the local catalog')[0]);
 const presetBody = source.match(/^sub load_factory_preset\(short command\)\r?\n([\s\S]*?)^end sub/m);
 assert.ok(presetBody, 'Expect a local preset loader');
 const factory = `function load_factory_preset(command) {\n${compile(presetBody[1])}\n}`;
@@ -46,11 +46,16 @@ const statusBody = source.match(/^sub show_profile_result\([^\r\n]*\)\r?\n([\s\S
 assert.ok(statusBody, 'Expect an operator-facing status');
 const statusDisplay = `function show_profile_result(operation, result, destination, isVerified) {\n${compile(statusBody[1])}\n}`;
 
-function run({ cmd, valid = 1, state = 0, missing, failAt, mismatch, editor = presets[0].words, slot = 2, prg = 7 }) {
+function run({ cmd, valid = 1, state = 0, missing, failAt, mismatch, editor = presets[0].words, slot = 2,
+  prg = 7, active = prg, activeReadFails = false, outstandingWrite = false }) {
   const actual = [...prior];
   const serial = [];
   const events = [];
-  const memory = { LW: { 30: cmd, 32: prg, 36: slot }, RW: { 250: 12345, 260: 250 }, LB: {} };
+  const memory = {
+    LW: { 30: cmd, 32: prg, 36: slot },
+    RW: { 250: 12345, 260: 250, [540 + active]: Number(outstandingWrite) },
+    LB: {},
+  };
   const read = (bank, addr, count) => Array.from({ length: count }, (_, i) => memory[bank][addr + i] ?? 0);
   const write = (bank, addr, words) => {
     events.push(`${bank}:${addr}`);
@@ -61,14 +66,26 @@ function run({ cmd, valid = 1, state = 0, missing, failAt, mismatch, editor = pr
   const field = (first, second) => (second - 0x31) * 3 + [0x72, 0x6C, 0x74].indexOf(first);
   const ctx = {
     cmd, state, stateValid: valid, valid, prg, slot, pv: 180, crit: 250, true: true, false: false,
+    plottedProgram: 0, nows: 120,
     gprof: [], ed: [], lib: [], gvb: [], wd: [], gout: [], read, write,
+    clear_home_plot() {
+      write('LW', 599, [0]);
+      write('LW', 698, [0]);
+    },
+    plan(start) {
+      ctx.gout = [0, Math.trunc(start), 100, ctx.gprof[1]];
+      return 2;
+    },
+    redraw_graph(...args) { events.push(['redraw', ...args]); },
+    remember_profile_name() {},
+    DELAY() {},
     writeString(addr, chars, count) {
       assert.equal(chars.length, count);
       write('LW', addr, Array.from({ length: count / 2 }, (_, index) => chars[2 * index] + 256 * chars[2 * index + 1]));
     },
     xact(first, second) {
       serial.push(['read', first, second]);
-      if (first === 0x63) { ctx.gval = prg * 100; return 0; }
+      if (first === 0x63) { ctx.gval = active * 100; return activeReadFails ? 1 : 0; }
       if (first === 0x23) { ctx.gval = state * 100; return 0; }
       const index = field(first, second);
       if (index === missing) return 1;
@@ -80,8 +97,12 @@ function run({ cmd, valid = 1, state = 0, missing, failAt, mismatch, editor = pr
     fmt_digits(value) { ctx.payload = value; },
     wr(first, second) {
       serial.push(['write', first, second]);
-      if (first === 0x63) return 0;
-      assert.notEqual(first, 0x23, 'Profile actions must never issue a state command');
+      if (first === 0x63) { active = ctx.wd[0] - 0x30; return 0; }
+      if (first === 0x23) {
+        assert.equal(cmd, 1, 'Profile actions must never issue a state command');
+        state = ctx.wd[3] - 0x30;
+        return 0;
+      }
       assert.equal(read('LW', 30, 1)[0], cmd, 'Mailbox stays occupied during the transfer');
       const index = field(first, second);
       events.push('profile-write');
@@ -127,12 +148,30 @@ assert.deepEqual(uploaded.actual, presets[0].words);
 assert.equal(uploaded.serial.filter(([op, first]) => op === 'write' && first !== 0x63).length, 24);
 assert.ok(uploaded.events.indexOf('RW:468') < uploaded.events.indexOf('profile-write'));
 assert.deepEqual(uploaded.read('RW', 547, 1), [0]);
+assert.deepEqual(uploaded.read('LW', 24, 1), [7]);
+assert.deepEqual(uploaded.read('LW', 1392, 1), [7]);
+assert.deepEqual(uploaded.events.find(Array.isArray), ['redraw', 2, 0, 100, 0]);
 for (const problem of [{ failAt: 3 }, { mismatch: 3 }]) {
   const corrupt = run({ cmd: 4, ...problem });
   assert.notEqual(corrupt.status, 2);
   assert.deepEqual(corrupt.read('RW', 547, 1), [1]);
+  assert.deepEqual(corrupt.read('LW', 599, 1), [0]);
 }
 console.log('PASS presets and library remain local, DOWNLOAD commits only a complete profile, UPLOAD verifies all 24 fields');
+
+const started = run({ cmd: 1, prg: 7, active: 3 });
+assert.equal(started.status, 2);
+assert.deepEqual(started.read('LW', 24, 1), [3]);
+assert.deepEqual(started.read('LW', 1392, 1), [3]);
+assert.deepEqual(started.read('LW', 32, 1), [7]);
+assert.equal(started.serial.some(([op, first]) => op === 'write' && first === 0x63), false);
+assert.equal(started.serial.filter(([op, first]) => op === 'write' && first === 0x23).length, 1);
+for (const options of [{ activeReadFails: true }, { outstandingWrite: true }, { active: 10 }]) {
+  const refused = run({ cmd: 1, active: 3, ...options });
+  assert.notEqual(refused.status, 2);
+  assert.equal(refused.serial.some(([op]) => op === 'write'), false);
+}
+console.log('PASS HOME starts only the confirmed active PC410 program and plots verified uploads before START');
 
 const plan = source.match(/^sub short plan\(short t0\)\r?\n([\s\S]*?)^end sub/m);
 assert.ok(plan);

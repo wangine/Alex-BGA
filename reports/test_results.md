@@ -2,6 +2,12 @@
 
 Format: data, versiune, echipament, precondiții, pași, rezultat, log, PASS/FAIL/BLOCKED. Testele hardware se marchează PASS doar cu dovadă pe echipament real.
 
+## PROFILE v0.5 și HOME v0.6
+
+EasyBuilder Pro Weinview 6.10.02.421s a compilat ambele versiuni cu 0 erori și 0 avertismente în raportul de proiect. Suitele offline verifică selecția din lista unificată, numele slotului 6 după repornire simulată, transferurile cu citire înapoi și pornirea programului activ confirmat. Verifică și curba planificată fără eșantioane măsurate înainte de START, apoi publicarea acelorași limite XY pentru ambele serii.
+
+Operatorul a raportat că transmisia cu PC410 funcționează și că pagina PROFILE din v0.5 este aproximativ funcțională. Simulatorul offline a afișat layoutul static și un avertisment. Traseul măsurat și marcatorii HOME din v0.6 rămân de verificat într-un ciclu pe panoul fizic. [Utilizare, registre și criterii de verificare](../docs/hmi_v0_5_v0_6.md)
+
 ## PROFILE v0.4 · verificare offline
 
 Cele șase suite offline din [README](../README.md#teste-offline) au trecut: cadrele protocolului, decodarea în macro, START/STOP, graficul de proces v0.3c, presetul de probă v0.3d și editorul v0.4. [Compilarea EasyBuilder](../hmi/screens/PC410_HMI_v0_4_compile.jpg) raportează 0 erori și 0 avertismente. [Simulatorul](../hmi/screens/PC410_HMI_v0_4_offline_warning.jpg) a afișat pagina statică și un avertisment. Verificarea pe panou și pe controler rămâne deschisă. [Detalii v0.4](../docs/hmi_v0_4_profile.md)

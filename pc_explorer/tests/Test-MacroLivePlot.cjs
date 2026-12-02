@@ -3,7 +3,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 
-const source = readFileSync(join(__dirname, '../../hmi/macros/PC410_MAIN_v0_3c.txt'), 'utf8');
+const source = readFileSync(join(__dirname, '../../hmi/macros/PC410_MAIN_v0_6.txt'), 'utf8');
 const routine = source.match(/^sub redraw_graph\([^\r\n]+\)\r?\n([\s\S]*?)^end sub/m);
 assert.ok(routine, 'The macro must publish synchronized XY channels');
 
@@ -45,6 +45,11 @@ function render(planWords, actualWords, total, lastPoint) {
   return writes.map(([address, words], index) => [address, index < 2 ? words.slice(0, visibleWords) : words]);
 }
 
+assert.deepEqual(render(planned, [], 700, 0), [
+  [1396, [0, 700, 0, 300, ...planned]],
+  [1996, [0, 700, 0, 300, 32767, 32767, 32767, 32767, 32767, 32767]],
+  [1395, [3]], [1394, [3]],
+], 'With a verified profile and no samples, the plan must be visible and the PV off plot');
 assert.deepEqual(render(planned, actual.slice(0, 2), 700, 0), [
   [1396, [0, 700, 0, 300, ...planned]],
   [1996, [0, 700, 0, 300, 0, 20, 0, 20, 0, 20]],
